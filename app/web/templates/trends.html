@@ -1,23 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Trends — CloudAudit360{% endblock %}
+{% block title %}Trends | CloudAudit360{% endblock %}
 {% block content %}
-<div class="mb-6">
-  <p class="text-sea-600 text-sm font-medium mb-1">Trends</p>
-  <h1 class="text-2xl font-semibold">Posture over time</h1>
-  <p class="text-sm text-gray-400 mt-1">Compliance score and failed checks for each completed scan, labelled by scan label and date.</p>
+<div class="page-head">
+  <div>
+    <h1>Posture over time</h1>
+    <p class="lede">Compliance score and failed checks for each completed scan, labelled by scan label and date.</p>
+  </div>
 </div>
 
-<div class="grid lg:grid-cols-2 gap-4">
-  <div class="card p-4">
-    <h2 class="font-medium mb-1">Compliance score over time</h2>
-    <p class="text-xs text-gray-500 mb-3">Higher is better (target 100%).</p>
-    <canvas id="complianceChart" height="220"></canvas>
-  </div>
-  <div class="card p-4">
-    <h2 class="font-medium mb-1">Problems found per scan</h2>
-    <p class="text-xs text-gray-500 mb-3">Lower is better after hardening.</p>
-    <canvas id="riskChart" height="220"></canvas>
-  </div>
+<div class="cols cols-2">
+  <section class="panel">
+    <div class="panel-head"><h2>Compliance score over time</h2><span class="xs muted">Higher is better (target 100%).</span></div>
+    <div class="panel-body"><canvas id="complianceChart" height="220" aria-label="Compliance score per scan, by framework" role="img"></canvas></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Problems found per scan</h2><span class="xs muted">Lower is better after hardening.</span></div>
+    <div class="panel-body"><canvas id="riskChart" height="220" aria-label="Problems found per scan" role="img"></canvas></div>
+  </section>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -25,37 +24,37 @@
 const labels = {{ labels|tojson }};
 const series = {{ compliance_series|tojson }};
 const openRisks = {{ open_risks|tojson }};
+// colours come from the theme tokens, so the charts follow theme.css
+const css = getComputedStyle(document.documentElement);
+const tok = (n) => css.getPropertyValue(n).trim();
+const ink = tok('--color-ink-2'), muted = tok('--color-muted'), rule = tok('--color-rule');
+Chart.defaults.font.family = tok('--font-outlier');
+Chart.defaults.color = muted;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const axes = (y) => ({
+  x: { ticks: { color: muted }, grid: { color: rule }, border: { color: rule } },
+  y: Object.assign({ ticks: { color: muted }, grid: { color: rule }, border: { color: rule } }, y),
+});
+const legend = { labels: { color: ink, boxWidth: 12, boxHeight: 2 } };
 new Chart(document.getElementById('complianceChart'), {
   type: 'line',
   data: {
     labels,
     datasets: [
-      { label: 'CIS', data: series.CIS, borderColor: '#1d2d3d', tension: 0.2 },
-      { label: 'ISO27001', data: series.ISO27001, borderColor: '#597ea3', tension: 0.2 },
-      { label: 'NIST', data: series.NIST, borderColor: '#94bce3', tension: 0.2 },
+      { label: 'CIS', data: series.CIS, borderColor: tok('--color-cool'), backgroundColor: tok('--color-cool'), tension: 0.2 },
+      { label: 'ISO27001', data: series.ISO27001, borderColor: tok('--color-ink'), backgroundColor: tok('--color-ink'), tension: 0.2, borderDash: [6, 4] },
+      { label: 'NIST', data: series.NIST, borderColor: muted, backgroundColor: muted, tension: 0.2, borderDash: [2, 3] },
     ]
   },
-  options: {
-    scales: {
-      x: { ticks: { color: '#5d5d60' }, grid: { color: '#d4d4d7' } },
-      y: { min: 0, max: 100, ticks: { color: '#5d5d60' }, grid: { color: '#d4d4d7' } }
-    },
-    plugins: { legend: { labels: { color: '#1d1f20' } } }
-  }
+  options: { animation: reduce ? false : undefined, scales: axes({ min: 0, max: 100 }), plugins: { legend } }
 });
 new Chart(document.getElementById('riskChart'), {
   type: 'line',
   data: {
     labels,
-    datasets: [{ label: 'Problems', data: openRisks, borderColor: '#416180', backgroundColor: '#749dc433', fill: true, tension: 0.2 }]
+    datasets: [{ label: 'Problems', data: openRisks, borderColor: tok('--color-bad'), backgroundColor: tok('--color-bad-soft'), fill: true, tension: 0.2 }]
   },
-  options: {
-    scales: {
-      x: { ticks: { color: '#5d5d60' }, grid: { color: '#d4d4d7' } },
-      y: { beginAtZero: true, ticks: { color: '#5d5d60' }, grid: { color: '#d4d4d7' } }
-    },
-    plugins: { legend: { labels: { color: '#1d1f20' } } }
-  }
+  options: { animation: reduce ? false : undefined, scales: axes({ beginAtZero: true }), plugins: { legend } }
 });
 </script>
 {% endblock %}

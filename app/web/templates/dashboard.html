@@ -1,123 +1,119 @@
 {% extends "base.html" %}
-{% block title %}Overview — CloudAudit360{% endblock %}
-{% macro corners() %}<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>{% endmacro %}
+{% block title %}Overview | CloudAudit360{% endblock %}
 {% block content %}
 {% set open_total = rating_dist.values()|sum %}
 {% set area_total = findings_by_service.values()|sum %}
 {% set area_max = (findings_by_service.values()|max) if findings_by_service else 1 %}
 {% set sev_order = ['Critical', 'High', 'Medium', 'Low'] %}
-{% set sev_color = {'Critical': '--color-accent-900', 'High': '--color-accent-700', 'Medium': '--color-accent-500', 'Low': '--color-accent-300'} %}
+{% set sev_color = {'Critical': '--color-sev-critical', 'High': '--color-sev-high', 'Medium': '--color-sev-medium', 'Low': '--color-sev-low'} %}
 
-<div class="flex flex-col gap-7">
-  <div class="flex flex-wrap justify-between items-end gap-6">
-    <div class="flex flex-col gap-1.5">
-      <div class="text-[13px] text-gray-400 flex gap-2 items-center">
-        <span class="w-2 h-2" style="background:var(--color-accent)"></span>
-        {% if latest %}
-        Scan #{{ latest.id }}{% if latest.label %} · {{ latest.label }}{% endif %}
-        {% if latest.started_at %} · {{ latest.started_at.strftime('%d %b %Y, %H:%M') }} UTC{% endif %}
-        {% else %}
-        No scans yet. Run <code class="font-mono">python -m app.cli scan</code>.
-        {% endif %}
-      </div>
-      <h1>Scan overview</h1>
-    </div>
-    <div class="flex gap-2.5 items-center whitespace-nowrap">
-      <a href="/scans" class="px-3.5 py-2 text-sm border border-gray-700 hover:bg-ink-800">All scans</a>
-      <a href="/reports" class="blueprint px-4 py-[9px] bg-sea-600 hover:bg-sea-500 text-sm font-medium flex gap-2 items-center" style="border-color:var(--color-accent-700)">
-        {{ corners() }}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>Export report</a>
+<div class="page-head">
+  <div>
+    <h1>Scan overview</h1>
+    <div class="meta">
+      {% if latest %}
+      <span>Scan <span class="id">#{{ latest.id }}</span></span>
+      {% if latest.label %}<span>{{ latest.label }}</span>{% endif %}
+      {% if latest.started_at %}<span class="when">{{ latest.started_at.strftime('%d %b %Y, %H:%M') }} UTC</span>{% endif %}
+      {% else %}
+      <span>No scans yet. Run <code>python -m app.cli scan</code>.</span>
+      {% endif %}
     </div>
   </div>
+  <div class="row">
+    <a href="/scans" class="btn">All scans</a>
+    <a href="/reports" class="btn btn-primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>Export report</a>
+  </div>
+</div>
 
-  {# KPI strip: one cell per framework + open risks #}
-  <div class="grid sm:grid-cols-2 lg:grid-cols-4 border border-white/10">
+<div class="stack">
+  {# the readings: one figure per framework, then the open risk count #}
+  <section class="panels cols-4" aria-label="Compliance readings">
     {% for s in scores %}
-    <div class="px-6 py-5 flex flex-col gap-2.5 {% if not loop.first %}border-t sm:border-t-0 sm:border-l border-white/10{% endif %}">
-      <div class="kicker">{{ s.framework }} compliance</div>
-      <div class="flex items-baseline gap-1.5"><span class="font-heading text-5xl font-semibold leading-none">{{ '%.0f'|format(s.score) }}</span><span class="text-[15px] text-gray-400">%</span></div>
-      <div class="h-1.5 bg-ink-700"><div class="h-full" style="width:{{ s.score }}%;background:var(--color-accent-600)"></div></div>
-      <div class="text-[13px] text-sea-600">{{ s.pass_count }} ok / {{ s.fail_count }} failing</div>
+    <div class="panel-body stack" style="gap:var(--space-sm)">
+      <div class="label">{{ s.framework }} compliance</div>
+      <div class="reading">{{ '%.0f'|format(s.score) }}<span class="muted" style="font-size:var(--text-lg)">%</span></div>
+      <div class="meter" role="img" aria-label="{{ '%.0f'|format(s.score) }} percent"><span style="width:{{ s.score }}%"></span></div>
+      <div class="small"><span class="ok">{{ s.pass_count }} ok</span> <span class="muted">/</span> <span class="{{ 'bad' if s.fail_count else 'muted' }}">{{ s.fail_count }} failing</span></div>
     </div>
     {% else %}
-    <div class="px-6 py-5 text-sm text-gray-400 sm:col-span-3">No scans yet. Run <code class="font-mono">python -m app.cli scan</code>.</div>
+    <div class="panel-body small muted span-2">No scans yet. Run <code>python -m app.cli scan</code>.</div>
     {% endfor %}
-    <div class="px-6 py-5 flex flex-col gap-2.5 border-t sm:border-t-0 sm:border-l border-white/10">
-      <div class="kicker">Open risks</div>
-      <div class="flex items-baseline gap-1.5"><span class="font-heading text-5xl font-semibold leading-none">{{ open_total }}</span><span class="text-[15px] text-gray-400">in register</span></div>
-      <a href="/risks" class="text-[13px] text-sea-600 hover:underline mt-auto">Full register →</a>
+    <div class="panel-body stack" style="gap:var(--space-sm)">
+      <div class="label">Open risks</div>
+      <div class="reading">{{ open_total }}</div>
+      <div class="small muted">in register</div>
+      <a href="/risks" class="link small">Full register</a>
     </div>
-  </div>
+  </section>
 
-  <div class="grid lg:grid-cols-[5fr_7fr] gap-7">
-    <div class="blueprint p-6 flex flex-col gap-5">
-      {{ corners() }}
-      <div class="flex justify-between items-baseline"><h2>Open risks by severity</h2><span class="text-[13px] text-gray-400">{{ open_total }} open</span></div>
-      {% if open_total %}
-      <div class="flex h-7 gap-0.5">
-        {% for r in sev_order if rating_dist.get(r) %}
-        <div style="flex:{{ rating_dist[r] }};background:var({{ sev_color[r] }})" title="{{ r }}: {{ rating_dist[r] }}"></div>
-        {% endfor %}
-      </div>
-      {% endif %}
-      <div class="flex flex-col">
-        {% for r in sev_order %}
-        <div class="grid grid-cols-[16px_1fr_60px] items-center gap-3 py-2.5 border-t border-white/10 text-[15px]">
-          <span class="w-3 h-3" style="background:var({{ sev_color[r] }})"></span><span class="font-medium">{{ r }}</span>
-          <span class="text-right font-heading text-xl">{{ rating_dist.get(r, 0) }}</span>
+  <div class="cols cols-lead">
+    <section class="panel">
+      <div class="panel-head"><h2>Open risks by severity</h2><span class="small muted"><span class="measured">{{ open_total }}</span> open</span></div>
+      <div class="panel-body stack" style="gap:var(--space-md)">
+        {% if open_total %}
+        <div class="row" style="flex-wrap:nowrap;gap:2px;height:20px" aria-hidden="true">
+          {% for r in sev_order if rating_dist.get(r) %}
+          <div style="flex:{{ rating_dist[r] }};height:100%;border-radius:2px;background:var({{ sev_color[r] }})" title="{{ r }}: {{ rating_dist[r] }}"></div>
+          {% endfor %}
         </div>
+        {% endif %}
+        <table class="data" style="margin-inline:calc(-1 * var(--space-lg));width:calc(100% + 2 * var(--space-lg))">
+          <tbody>
+            {% for r in sev_order %}
+            <tr>
+              <td><span class="row gap-xs"><span class="sev-swatch" style="background:var({{ sev_color[r] }})"></span><span class="ink">{{ r }}</span></span></td>
+              <td class="num ink">{{ rating_dist.get(r, 0) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if not open_total %}<p class="small muted">No open risks.</p>{% endif %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Problems by area</h2><span class="small muted"><span class="measured">{{ area_total }}</span> failed checks, latest scan</span></div>
+      <div class="panel-body stack" style="gap:var(--space-sm)">
+        {% for name, n in findings_by_service|dictsort(by='value', reverse=true) %}
+        <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:var(--space-sm);align-items:center" class="small">
+          <span class="ink">{{ name }}</span>
+          <div class="meter" style="height:10px"><span style="width:{{ n / area_max * 100 }}%;background:var(--color-bad)"></span></div>
+          <span class="measured ink" style="text-align:right">{{ n }}</span>
+        </div>
+        {% else %}
+        <p class="small muted">The latest scan has no failed checks.</p>
         {% endfor %}
       </div>
-      {% if not open_total %}<p class="text-sm text-gray-500">No open risks.</p>{% endif %}
-    </div>
-
-    <div class="blueprint p-6 flex flex-col gap-4">
-      {{ corners() }}
-      <div class="flex justify-between items-baseline"><h2>Problems by area</h2><span class="text-[13px] text-gray-400">{{ area_total }} failed checks, latest scan</span></div>
-      {% for name, n in findings_by_service|dictsort(by='value', reverse=true) %}
-      <div class="grid grid-cols-[100px_1fr_36px] gap-2.5 items-center text-sm">
-        <span>{{ name }}</span>
-        <div class="h-3.5"><div class="h-full" style="width:{{ n / area_max * 100 }}%;background:var(--color-accent-500)"></div></div>
-        <span class="text-right font-heading text-base">{{ n }}</span>
-      </div>
-      {% else %}
-      <p class="text-sm text-gray-500">The latest scan has no failed checks.</p>
-      {% endfor %}
-    </div>
+    </section>
   </div>
 
-  <div class="blueprint p-6 flex flex-col gap-3">
-    {{ corners() }}
-    <div class="flex justify-between items-center gap-3">
+  <section class="panel">
+    <div class="panel-head">
       <h2>Top open risks</h2>
-      <a href="/risks" class="text-sm text-sea-600 hover:underline">Full register →</a>
+      <a href="/risks" class="link small">Full register</a>
     </div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="text-left border-b border-gray-600">
-          <tr class="font-heading text-[13px] tracking-[.1em] uppercase text-gray-400">
-            <th class="py-2 pr-4 font-normal">Severity</th>
-            <th class="py-2 pr-4 font-normal">Score</th>
-            <th class="py-2 pr-4 font-normal">What is wrong</th>
-            <th class="py-2 pr-4 font-normal">Plan</th>
-            <th class="py-2 font-normal">Status</th>
-          </tr>
+    <div class="scroll-x">
+      <table class="data">
+        <thead>
+          <tr><th>Severity</th><th class="num">Score</th><th>What is wrong</th><th>Plan</th><th>Status</th></tr>
         </thead>
         <tbody>
           {% for r in top_risks %}
-          <tr class="border-b border-white/10 hover:bg-ink-800">
-            <td class="py-2.5 pr-4"><span class="badge-{{ r.rating|lower }} px-2 py-0.5 text-xs font-medium">{{ r.rating }}</span></td>
-            <td class="py-2.5 pr-4 font-heading text-base">{{ r.inherent_score }}</td>
-            <td class="py-2.5 pr-4"><a class="font-medium hover:text-sea-600 hover:underline" href="/risks/{{ r.id }}">{{ r.title }}</a></td>
-            <td class="py-2.5 pr-4">{{ r.treatment if r.treatment != 'none' else 'Not set' }}</td>
-            <td class="py-2.5 text-gray-400">{{ r.status }}</td>
+          <tr>
+            <td><span class="badge-{{ r.rating|lower }}">{{ r.rating }}</span></td>
+            <td class="num ink">{{ r.inherent_score }}</td>
+            <td><a class="row-link" href="/risks/{{ r.id }}">{{ r.title }}</a></td>
+            <td>{{ r.treatment if r.treatment != 'none' else 'Not set' }}</td>
+            <td class="muted">{{ r.status }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="py-4 text-gray-500">No open risks. See <a class="text-sea-600 hover:underline" href="/risks?status=mitigated">mitigated risks</a>.</td></tr>
+          <tr class="empty"><td colspan="5">No open risks. See <a class="link" href="/risks?status=mitigated">mitigated risks</a>.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
+  </section>
 </div>
 {% endblock %}

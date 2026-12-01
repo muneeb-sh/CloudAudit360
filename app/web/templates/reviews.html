@@ -1,69 +1,77 @@
 {% extends "base.html" %}
-{% block title %}Reviews & Exceptions — CloudAudit360{% endblock %}
+{% block title %}Reviews & Exceptions | CloudAudit360{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-4">Exceptions &amp; Reviews</h1>
+<div class="page-head"><div><h1>Exceptions &amp; Reviews</h1></div></div>
 
-<div class="grid lg:grid-cols-2 gap-4 mb-6">
-  <div class="card p-4">
-    <h2 class="font-medium mb-3">Review tasks</h2>
-    <div class="space-y-3 text-sm">
-      {% for r in reviews %}
-      <div class="border border-gray-800 rounded p-3 {% if r.due_date and not r.completed_at and r.due_date < today %}border-red-700{% endif %}">
-        <div class="flex justify-between gap-2">
+<div class="stack">
+  <div class="cols cols-2">
+    <section class="panel">
+      <div class="panel-head"><h2>Review tasks</h2></div>
+      <ul class="list" style="gap:0">
+        {% for r in reviews %}
+        {% set overdue = r.due_date and not r.completed_at and r.due_date < today %}
+        <li class="panel-body row between" style="align-items:flex-start;{% if not loop.first %}border-top:var(--rule-hair) solid var(--color-rule);{% endif %}{% if overdue %}background:var(--color-bad-soft);{% endif %}">
           <div>
-            <div class="font-medium">{{ r.type }}</div>
-            <div class="text-xs text-gray-400">{{ r.target }} · due {{ r.due_date }}</div>
-            {% if r.completed_at %}<div class="text-xs text-sea-600 mt-1">Completed by {{ r.reviewer }}: {{ r.outcome }}</div>{% endif %}
+            <div class="ink">{{ r.type }}</div>
+            <div class="meta xs" style="margin-top:var(--space-2xs)">
+              <span>{{ r.target }}</span>
+              <span>due <span class="when">{{ r.due_date }}</span></span>
+              {% if overdue %}<span class="bad">overdue</span>{% endif %}
+            </div>
+            {% if r.completed_at %}<div class="xs ok" style="margin-top:var(--space-2xs)">Completed by <span class="who">{{ r.reviewer }}</span>: {{ r.outcome }}</div>{% endif %}
           </div>
           {% if not r.completed_at %}
-          <form method="post" action="/reviews/{{ r.id }}/complete" class="flex flex-col gap-1 min-w-[180px]">
-            <input name="outcome" placeholder="keep / revoke / ok" required class="rounded bg-ink-950 border border-gray-700 px-2 py-1 text-xs" />
-            <input name="notes" placeholder="notes" class="rounded bg-ink-950 border border-gray-700 px-2 py-1 text-xs" />
-            <button class="rounded bg-sea-700 px-2 py-1 text-xs">Complete</button>
+          <form method="post" action="/reviews/{{ r.id }}/complete" class="stack" style="gap:var(--space-xs);min-width:190px">
+            <input name="outcome" placeholder="keep / revoke / ok" aria-label="Outcome" required />
+            <input name="notes" placeholder="notes" aria-label="Notes" />
+            <button type="submit" class="btn btn-sm">Complete</button>
           </form>
           {% endif %}
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-
-  <div class="card p-4">
-    <h2 class="font-medium mb-3">Exceptions</h2>
-    <ul class="space-y-2 text-sm">
-      {% for e in exceptions %}
-      <li class="border border-gray-800 rounded p-3">
-        <div>#{{ e.id }} risk={{ e.risk_id }} · {{ e.status }}</div>
-        <div class="text-xs text-gray-400 mt-1">{{ e.justification }}</div>
-        <div class="text-xs text-gray-500">approved_by={{ e.approved_by or 'pending' }} expires={{ e.expires_at }}</div>
-      </li>
-      {% else %}
-      <li class="text-gray-500">No exceptions.</li>
-      {% endfor %}
-    </ul>
-  </div>
-</div>
-
-<div class="card p-4">
-  <h2 class="font-medium mb-3">Access review (latest IAM snapshot)</h2>
-  <div class="overflow-x-auto">
-    <table class="w-full text-sm">
-      <thead class="text-left text-gray-400 border-b border-gray-800">
-        <tr><th class="p-2">User</th><th class="p-2">MFA</th><th class="p-2">Keys</th><th class="p-2">Policies</th></tr>
-      </thead>
-      <tbody>
-        {% for u in access.users %}
-        <tr class="border-b border-gray-800/60">
-          <td class="p-2 font-mono text-xs">{{ u.username }}</td>
-          <td class="p-2">{{ 'yes' if u.mfa else 'NO' }}</td>
-          <td class="p-2 text-xs">{{ u.access_keys|length }}</td>
-          <td class="p-2 text-xs">{{ u.attached_policies|join(', ') }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="4" class="p-3 text-gray-500">No IAM snapshot.</td></tr>
+        </li>
         {% endfor %}
-      </tbody>
-    </table>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Exceptions</h2></div>
+      <div class="panel-body">
+        <ul class="trail">
+          {% for e in exceptions %}
+          <li>
+            <div class="ink"><span class="id">#{{ e.id }}</span> risk <span class="id">{{ e.risk_id }}</span> <span class="chip chip-plain">{{ e.status }}</span></div>
+            <div class="small" style="margin-top:var(--space-2xs)">{{ e.justification }}</div>
+            <div class="meta xs" style="margin-top:var(--space-2xs)">
+              <span>approved by {% if e.approved_by %}<span class="who">{{ e.approved_by }}</span>{% else %}pending{% endif %}</span>
+              <span>expires <span class="when">{{ e.expires_at }}</span></span>
+            </div>
+          </li>
+          {% else %}
+          <li class="muted">No exceptions.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
   </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Access review (latest IAM snapshot)</h2></div>
+    <div class="scroll-x">
+      <table class="data">
+        <thead><tr><th>User</th><th>MFA</th><th class="num">Keys</th><th>Policies</th></tr></thead>
+        <tbody>
+          {% for u in access.users %}
+          <tr>
+            <td class="measured xs ink">{{ u.username }}</td>
+            <td>{% if u.mfa %}<span class="badge-ok">yes</span>{% else %}<span class="badge-fail">NO</span>{% endif %}</td>
+            <td class="num">{{ u.access_keys|length }}</td>
+            <td class="xs">{{ u.attached_policies|join(', ') }}</td>
+          </tr>
+          {% else %}
+          <tr class="empty"><td colspan="4">No IAM snapshot.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 {% endblock %}

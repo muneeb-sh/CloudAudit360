@@ -1,78 +1,107 @@
 {% extends "base.html" %}
-{% block title %}Risk {{ risk.id }} — CloudAudit360{% endblock %}
+{% block title %}Risk {{ risk.id }} | CloudAudit360{% endblock %}
 {% block content %}
-<a href="/risks" class="text-sm text-gray-400 hover:text-sea-600">← Risk register</a>
-<h1 class="text-2xl font-semibold mt-2 mb-2">{{ risk.title }}</h1>
-<div class="flex flex-wrap gap-2 mb-4 text-sm">
-  <span class="badge-{{ risk.rating|lower }} px-2 py-0.5 rounded">{{ risk.rating }}</span>
-  <span class="px-2 py-0.5 rounded bg-ink-800 font-mono">{{ risk.inherent_score }}</span>
-  <span class="px-2 py-0.5 rounded bg-ink-800">{{ risk.status }}</span>
-</div>
-
-<div class="grid lg:grid-cols-2 gap-4 mb-6">
-  <div class="card p-4 text-sm space-y-2">
-    <h2 class="font-medium">Score breakdown</h2>
-    <p><span class="text-gray-400">Likelihood:</span> {{ risk.likelihood }} — {{ risk.likelihood_reason }}</p>
-    <p><span class="text-gray-400">Impact:</span> {{ risk.impact }} — {{ risk.impact_reason }}</p>
-    <p><span class="text-gray-400">Inherent:</span> {{ risk.likelihood }} × {{ risk.impact }} = {{ risk.inherent_score }} ({{ risk.rating }})</p>
-    <p><span class="text-gray-400">Residual:</span> {{ risk.residual_score }} ({{ risk.residual_rating }})</p>
-    <p class="font-mono text-xs text-gray-400">{{ risk.finding_key }}</p>
-  </div>
-  <div class="card p-4">
-    <h2 class="font-medium mb-3">Treatment</h2>
-    <form method="post" action="/risks/{{ risk.id }}/update" class="space-y-3 text-sm">
-      <div>
-        <label class="text-xs text-gray-400">Owner</label>
-        <input name="owner" value="{{ risk.owner or '' }}" class="w-full mt-1 rounded bg-ink-950 border border-gray-700 px-2 py-2" />
-      </div>
-      <div>
-        <label class="text-xs text-gray-400">Treatment</label>
-        <select name="treatment" class="w-full mt-1 rounded bg-ink-950 border border-gray-700 px-2 py-2">
-          {% for t in ['none','mitigate','accept','transfer','avoid'] %}
-          <option value="{{ t }}" {% if risk.treatment==t %}selected{% endif %}>{{ t }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="text-xs text-gray-400">Status</label>
-        <select name="status" class="w-full mt-1 rounded bg-ink-950 border border-gray-700 px-2 py-2">
-          {% for s in ['open','in_progress','mitigated','accepted','closed'] %}
-          <option value="{{ s }}" {% if risk.status==s %}selected{% endif %}>{{ s }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="text-xs text-gray-400">Note</label>
-        <textarea name="treatment_note" rows="3" class="w-full mt-1 rounded bg-ink-950 border border-gray-700 px-2 py-2">{{ risk.treatment_note or '' }}</textarea>
-      </div>
-      <button class="rounded bg-sea-600 hover:bg-sea-500 px-4 py-2 font-medium">Save</button>
-    </form>
+<div class="page-head">
+  <div>
+    <a href="/risks" class="back">Risk register</a>
+    <h1>{{ risk.title }}</h1>
+    <div class="row gap-xs">
+      <span class="badge-{{ risk.rating|lower }}">{{ risk.rating }}</span>
+      <span class="chip chip-plain measured">{{ risk.inherent_score }}</span>
+      <span class="chip chip-plain">{{ risk.status }}</span>
+    </div>
   </div>
 </div>
 
-<div class="card p-4">
-  <h2 class="font-medium mb-3">Exceptions</h2>
-  <ul class="space-y-2 text-sm mb-4">
-    {% for e in exceptions %}
-    <li class="border border-gray-800 rounded p-3 flex items-start justify-between gap-3">
-      <div>
-        <div class="text-gray-300">{{ e.justification }}</div>
-        <div class="text-xs text-gray-500 mt-1">status={{ e.status }} · approved_by={{ e.approved_by or 'pending' }} · expires={{ e.expires_at or 'n/a' }}</div>
+<div class="stack">
+  <div class="cols cols-2">
+    <section class="panel">
+      <div class="panel-head"><h2>Score breakdown</h2></div>
+      <div class="panel-body stack" style="gap:var(--space-md)">
+        <div class="row" style="align-items:baseline;gap:var(--space-md)">
+          <span class="reading">{{ risk.inherent_score }}</span>
+          <span class="small muted"><span class="measured">{{ risk.likelihood }} × {{ risk.impact }}</span> inherent ({{ risk.rating }})</span>
+        </div>
+        <dl class="stack small" style="gap:var(--space-sm);margin:0">
+          <div><dt class="label">Likelihood</dt><dd style="margin:0"><span class="measured ink">{{ risk.likelihood }}</span> {{ risk.likelihood_reason }}</dd></div>
+          <div><dt class="label">Impact</dt><dd style="margin:0"><span class="measured ink">{{ risk.impact }}</span> {{ risk.impact_reason }}</dd></div>
+          <div><dt class="label">Inherent</dt><dd style="margin:0" class="measured">{{ risk.likelihood }} × {{ risk.impact }} = {{ risk.inherent_score }} ({{ risk.rating }})</dd></div>
+          <div><dt class="label">Residual</dt><dd style="margin:0"><span class="measured">{{ risk.residual_score }}</span> ({{ risk.residual_rating }})</dd></div>
+        </dl>
+        <p class="deep measured xs break">{{ risk.finding_key }}</p>
       </div>
-      {% if user.role == 'admin' and not e.approved_by and e.status == 'active' %}
-      <form method="post" action="/exceptions/{{ e.id }}/approve">
-        <button class="text-xs rounded bg-sea-700 px-3 py-1">Approve</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Treatment</h2></div>
+      <form method="post" action="/risks/{{ risk.id }}/update" class="panel-body stack" style="gap:var(--space-md)">
+        <div class="field">
+          <label for="t-owner">Owner</label>
+          <input id="t-owner" name="owner" value="{{ risk.owner or '' }}" />
+        </div>
+        <div class="cols cols-2" style="gap:var(--space-md)">
+          <div class="field">
+            <label for="t-treatment">Treatment</label>
+            <select id="t-treatment" name="treatment">
+              {% for t in ['none','mitigate','accept','transfer','avoid'] %}
+              <option value="{{ t }}" {% if risk.treatment==t %}selected{% endif %}>{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="t-status">Status</label>
+            <select id="t-status" name="status">
+              {% for s in ['open','in_progress','mitigated','accepted','closed'] %}
+              <option value="{{ s }}" {% if risk.status==s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="t-note">Note</label>
+          <textarea id="t-note" name="treatment_note" rows="3">{{ risk.treatment_note or '' }}</textarea>
+        </div>
+        <div><button type="submit" class="btn btn-primary">Save</button></div>
       </form>
-      {% endif %}
-    </li>
-    {% else %}
-    <li class="text-gray-500">No exceptions.</li>
-    {% endfor %}
-  </ul>
-  <form method="post" action="/risks/{{ risk.id }}/exceptions" class="grid md:grid-cols-3 gap-3 text-sm">
-    <input name="justification" placeholder="Justification" required class="md:col-span-2 rounded bg-ink-950 border border-gray-700 px-2 py-2" />
-    <input type="datetime-local" name="expires_at" class="rounded bg-ink-950 border border-gray-700 px-2 py-2" />
-    <button class="md:col-span-3 rounded bg-ink-700 hover:bg-ink-800 px-4 py-2 w-fit">Request exception</button>
-  </form>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Exceptions</h2></div>
+    <div class="panel-body stack" style="gap:var(--space-md)">
+      <ul class="trail">
+        {% for e in exceptions %}
+        <li class="row between" style="align-items:flex-start">
+          <div>
+            <div class="ink">{{ e.justification }}</div>
+            <div class="meta xs" style="margin-top:var(--space-2xs)">
+              <span>status {{ e.status }}</span>
+              <span>approved by {% if e.approved_by %}<span class="who">{{ e.approved_by }}</span>{% else %}pending{% endif %}</span>
+              <span>expires <span class="when">{{ e.expires_at or 'n/a' }}</span></span>
+            </div>
+          </div>
+          {% if user.role == 'admin' and not e.approved_by and e.status == 'active' %}
+          <form method="post" action="/exceptions/{{ e.id }}/approve">
+            <button type="submit" class="btn btn-sm">Approve</button>
+          </form>
+          {% endif %}
+        </li>
+        {% else %}
+        <li class="muted">No exceptions.</li>
+        {% endfor %}
+      </ul>
+      <form method="post" action="/risks/{{ risk.id }}/exceptions" class="cols cols-3" style="gap:var(--space-md);align-items:end;padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)">
+        <div class="field span-2">
+          <label for="x-just">Justification</label>
+          <input id="x-just" name="justification" placeholder="Justification" required />
+        </div>
+        <div class="field">
+          <label for="x-exp">Expires</label>
+          <input id="x-exp" type="datetime-local" name="expires_at" />
+        </div>
+        <div><button type="submit" class="btn">Request exception</button></div>
+      </form>
+    </div>
+  </section>
 </div>
 {% endblock %}

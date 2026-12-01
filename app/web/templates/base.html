@@ -3,95 +3,80 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Read-only AWS security and compliance auditing." />
   <title>{% block title %}CloudAudit360{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/theme.css" />
-  <script>
-    // The templates were written for a dark theme; these remaps turn the same classes into the light "Industry" palette.
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Barlow', 'system-ui', 'sans-serif'],
-            heading: ['Barlow Condensed', 'system-ui', 'sans-serif'],
-            mono: ['ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
-          },
-          colors: {
-            white: '#1d1f20',
-            ink: { 950: '#f5f5f8', 900: '#f2f2f3', 800: '#e7e7ea', 700: '#d4d4d7' },
-            sea: { 100: '#1d2d3d', 500: '#597ea3', 600: '#416180', 700: '#416180' },
-            gray: { 100: '#1d1f20', 200: '#2b2b2d', 300: '#424244', 400: '#5d5d60', 500: '#7a7a7d', 600: '#98989b', 700: '#b7b7ba', 800: '#d4d4d7' },
-            red: { 200: '#991b1b', 300: '#b91c1c', 700: '#fca5a5', 800: '#fca5a5', 900: '#fee2e2' },
-            amber: { 200: '#92400e' },
-          }
-        }
-      }
-    }
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Atkinson+Hyperlegible+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/theme.css?v=console-1" />
 </head>
-<body class="font-sans min-h-screen">
+<body>
 {% macro flash() -%}
   {% if request.query_params.get('msg') %}
-  <div class="mb-5 border border-sea-500 bg-sea-700/10 px-4 py-2 text-sm text-sea-100">{{ request.query_params.get('msg')|replace('+', ' ') }}</div>
+  <div class="notice notice-ok mb-xs" role="status">{{ request.query_params.get('msg')|replace('+', ' ') }}</div>
   {% endif %}
   {% if request.query_params.get('error') %}
-  <div class="mb-5 border border-red-800 bg-red-900 px-4 py-2 text-sm text-red-200">{{ request.query_params.get('error')|replace('+', ' ') }}</div>
+  <div class="notice notice-bad mb-xs" role="alert">{{ request.query_params.get('error')|replace('+', ' ') }}</div>
   {% endif %}
-  {%- endmacro %}
-  {% if user %}
+{%- endmacro %}
+{% if user %}
   {% set p = request.url.path %}
   {% macro link(href, label) -%}
-    <a class="side-link {% if p.startswith(href) %}active{% endif %}" href="{{ href }}">{{ label }}</a>
+    <a class="side-link{% if p.startswith(href) %} active{% endif %}" href="{{ href }}"{% if p.startswith(href) %} aria-current="page"{% endif %}>{{ label }}</a>
   {%- endmacro %}
-  <div class="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
-    <aside class="border-b lg:border-b-0 lg:border-r border-white/10 px-4 py-6 flex flex-col gap-7 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
-      <a href="/dashboard" class="flex items-center gap-2.5 px-2 text-sea-600">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
-        <span class="font-heading text-xl font-semibold text-white">CloudAudit360</span>
+  <div class="shell">
+    <aside class="sidebar">
+      <a href="/dashboard" class="brand" aria-label="CloudAudit360 overview">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+        <span>CloudAudit360</span>
       </a>
-      <nav class="flex flex-col gap-0.5" aria-label="Main">
+      <nav class="nav" aria-label="Main">
         {{ link('/dashboard', 'Overview') }}
         {{ link('/findings', 'Problems') }}
         {{ link('/controls', 'Compliance') }}
         {{ link('/risks', 'Risks') }}
         {{ link('/attack-surface', 'Attack surface') }}
         {{ link('/reports', 'Reports') }}
-        <div class="kicker px-2.5 pt-5 pb-1.5 !text-xs">More</div>
+        <div class="nav-group">More</div>
         {{ link('/responsibility', 'Shared responsibility') }}
         {{ link('/trends', 'Trends') }}
         {{ link('/scans', 'Scans') }}
         {{ link('/reviews', 'Reviews') }}
         {% if user.role == 'admin' %}{{ link('/admin', 'Admin') }}{% endif %}
       </nav>
-      <div class="mt-auto border-t border-white/10 pt-4 px-2 flex flex-col gap-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 border border-sea-500 flex items-center justify-center font-heading text-sm text-sea-600 uppercase">{{ user.username[:2] }}</div>
-          <div class="flex flex-col leading-tight"><span class="text-sm font-medium">{{ user.username }}</span><span class="text-xs text-gray-400 capitalize">{{ user.role }}</span></div>
+      <div class="account">
+        <div class="row">
+          <div class="avatar" aria-hidden="true">{{ user.username[:2] }}</div>
+          <div><div class="small who">{{ user.username }}</div><div class="xs muted" style="text-transform:capitalize">{{ user.role }}</div></div>
         </div>
-        <div class="flex gap-4 text-sm">
-          <a href="/change-password" class="text-sea-600 hover:underline">Change password</a>
-          <a href="/logout" class="text-sea-600 hover:underline">Logout</a>
+        <div class="row gap-md small">
+          <a href="/change-password" class="link">Change password</a>
+          <a href="/logout" class="link">Logout</a>
         </div>
       </div>
+      <div class="account-mobile">
+        <span class="who">{{ user.username }}</span>
+        <a href="/change-password" class="link">Change password</a>
+        <a href="/logout" class="link">Logout</a>
+      </div>
     </aside>
-    <main class="min-w-0 px-4 sm:px-9 pt-7 pb-10">
-      {{ flash() }}
-      {% block content %}{% endblock %}
-      <footer class="border-t border-white/10 mt-10 pt-6 text-xs text-gray-500">
-        CloudAudit360: read-only AWS security and compliance auditing. Collect, assess, map to frameworks, score risk, and report.
-      </footer>
+    <main class="main">
+      <div class="main-inner">
+        {{ flash() }}
+        {% block content %}{% endblock %}
+        <footer class="site-foot">
+          CloudAudit360: read-only AWS security and compliance auditing. Collect, assess, map to frameworks, score risk, and report.
+        </footer>
+      </div>
     </main>
   </div>
-  {% else %}
+{% else %}
   {# signed-out pages (login) override "bare" to go full-bleed #}
   {% block bare %}
-  <main class="max-w-7xl mx-auto px-4 py-6">{{ flash() }}{{ self.content() }}</main>
+  <main class="main"><div class="main-inner">{{ flash() }}{{ self.content() }}</div></main>
   {% endblock %}
-  {% endif %}
-  {% block scripts %}{% endblock %}
+{% endif %}
+{% block scripts %}{% endblock %}
 </body>
 </html>

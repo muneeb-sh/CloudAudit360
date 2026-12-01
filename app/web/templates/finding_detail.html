@@ -1,46 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Finding {{ finding.id }} — CloudAudit360{% endblock %}
+{% block title %}Finding {{ finding.id }} | CloudAudit360{% endblock %}
 {% block content %}
-<a href="/findings?scan={{ finding.scan_id }}" class="text-sm text-gray-400 hover:text-sea-600">← Back to findings</a>
-<h1 class="text-2xl font-semibold mt-2 mb-2">{{ finding.title }}</h1>
-<div class="flex flex-wrap gap-2 mb-4 text-sm">
-  <span class="badge-{{ finding.status|lower }} px-2 py-0.5 rounded">{{ finding.status }}</span>
-  <span class="badge-{{ finding.severity }} px-2 py-0.5 rounded">{{ finding.severity }}</span>
-  <span class="px-2 py-0.5 rounded bg-ink-800 text-gray-300">{{ finding.source }}</span>
-  <span class="px-2 py-0.5 rounded bg-ink-800 font-mono text-xs text-gray-300">{{ finding.check_id }}</span>
+<div class="page-head">
+  <div>
+    <a href="/findings?scan={{ finding.scan_id }}" class="back">Back to findings</a>
+    <h1>{{ finding.title }}</h1>
+    <div class="row gap-xs">
+      <span class="badge-{{ finding.status|lower }}">{{ finding.status }}</span>
+      <span class="badge-{{ finding.severity }}">{{ finding.severity }}</span>
+      <span class="chip chip-plain">{{ finding.source }}</span>
+      <span class="chip chip-plain measured">{{ finding.check_id }}</span>
+    </div>
+  </div>
 </div>
 
-<div class="grid lg:grid-cols-2 gap-4">
-  <div class="card p-4">
-    <h2 class="font-medium mb-2">Description</h2>
-    <p class="text-sm text-gray-300">{{ finding.description }}</p>
-    <h2 class="font-medium mt-4 mb-2">Remediation</h2>
-    <p class="text-sm text-gray-300">{{ finding.remediation or 'N/A' }}</p>
-    {% if finding.status == 'FAIL' and (fix.console or fix.cli) %}
-    {% if fix.console %}
-    <h3 class="text-xs uppercase tracking-wide text-gray-400 mt-4 mb-1">Console steps</h3>
-    <p class="text-sm text-gray-300">{{ fix.console }}</p>
-    {% endif %}
-    {% if fix.cli %}
-    <div class="flex items-center justify-between mt-4 mb-1">
-      <h3 class="text-xs uppercase tracking-wide text-gray-400">AWS CLI fix</h3>
-      <button type="button" id="copy-cli" class="text-xs text-sea-600 hover:text-white cursor-pointer">Copy</button>
+<div class="cols cols-2">
+  <section class="panel">
+    <div class="panel-head"><h2>Description</h2></div>
+    <div class="panel-body stack" style="gap:var(--space-md)">
+      <p class="small">{{ finding.description }}</p>
+      <div>
+        <h3 class="mb-xs">Remediation</h3>
+        <p class="small">{{ finding.remediation or 'N/A' }}</p>
+      </div>
+      {% if finding.status == 'FAIL' and (fix.console or fix.cli) %}
+      {% if fix.console %}
+      <div>
+        <h3 class="mb-xs">Console steps</h3>
+        <p class="small">{{ fix.console }}</p>
+      </div>
+      {% endif %}
+      {% if fix.cli %}
+      <div>
+        <div class="row between mb-xs">
+          <h3>AWS CLI fix</h3>
+          <button type="button" id="copy-cli" class="btn btn-sm">Copy</button>
+        </div>
+        <pre id="cli-fix" class="deep xs" style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">{{ fix.cli }}</pre>
+        <p class="xs muted" style="margin-top:var(--space-xs)">Replace the &lt;PLACEHOLDERS&gt; with values from the evidence. CloudAudit360 itself never makes changes; run this yourself after review.</p>
+      </div>
+      {% endif %}
+      {% endif %}
     </div>
-    <pre id="cli-fix" class="text-xs font-mono bg-ink-950 rounded p-3 overflow-auto whitespace-pre-wrap break-all text-gray-200">{{ fix.cli }}</pre>
-    <p class="text-[11px] text-gray-500 mt-1">Replace the &lt;PLACEHOLDERS&gt; with values from the evidence. CloudAudit360 itself never makes changes; run this yourself after review.</p>
-    {% endif %}
-    {% endif %}
     {% if fix.domain %}
-    <p class="text-xs text-gray-500 mt-4">
-      Shared responsibility: <a href="/responsibility" class="text-sea-600 hover:underline">customer · {{ fix.domain }} · {{ fix.service_model }}</a>
-      {% if fix.internet_exposure %} · <a href="/attack-surface" class="text-red-300 hover:underline">internet exposure</a>{% endif %}
-    </p>
+    <div class="panel-foot">
+      Shared responsibility: <a href="/responsibility" class="link">customer, {{ fix.domain }}, {{ fix.service_model }}</a>
+      {% if fix.internet_exposure %}<span style="margin-left:var(--space-md)"><a href="/attack-surface" class="link bad">internet exposure</a></span>{% endif %}
+    </div>
     {% endif %}
-  </div>
-  <div class="card p-4">
-    <h2 class="font-medium mb-2">Evidence</h2>
-    <pre class="text-xs font-mono bg-ink-950 rounded p-3 overflow-auto max-h-96 text-gray-300">{{ finding.evidence_json | tojson(indent=2) }}</pre>
-  </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Evidence</h2></div>
+    <div class="panel-body">
+      <pre class="deep xs" style="margin:0;max-height:32rem">{{ finding.evidence_json | tojson(indent=2) }}</pre>
+    </div>
+  </section>
 </div>
 {% endblock %}
 {% block scripts %}
