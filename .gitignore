@@ -27,3 +27,4 @@ reports/output/
 .claude/settings.local.json
 .secret_key
 CLAUDE.md
+.claude
