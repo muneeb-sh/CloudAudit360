@@ -79,7 +79,6 @@ class ComplianceScore(BaseModel):
     framework: str
     pass_count: int
     fail_count: int
-    exception_count: int
     not_assessed: int
     score: float
     coverage: float
@@ -117,43 +116,6 @@ class RiskUpdate(BaseModel):
     treatment_note: str | None = None
     status: str | None = None
     due_date: date | None = None
-
-
-class ExceptionCreate(BaseModel):
-    risk_id: int
-    control_id: int | None = None
-    justification: str
-    expires_at: datetime | None = None
-
-
-class ExceptionOut(BaseModel):
-    id: int
-    risk_id: int
-    control_id: int | None
-    justification: str
-    approved_by: str | None
-    expires_at: datetime | None
-    status: str
-
-    model_config = {"from_attributes": True}
-
-
-class ReviewComplete(BaseModel):
-    outcome: str
-    notes: str | None = None
-
-
-class ReviewOut(BaseModel):
-    id: int
-    type: str
-    target: str
-    reviewer: str | None
-    due_date: date | None
-    completed_at: datetime | None
-    outcome: str | None
-    notes: str | None
-
-    model_config = {"from_attributes": True}
 
 
 class ReportCreate(BaseModel):

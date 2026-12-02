@@ -4,7 +4,7 @@
 
 CloudAudit360 scans a real AWS account with read-only credentials and produces:
 - **Security findings:** configuration collected from IAM, S3, EC2/VPC, CloudTrail, GuardDuty, KMS and RDS, assessed by ~20 built-in checks.
-- **Governance, risk and compliance (GRC):** findings mapped to framework controls (ISO 27001, NIST 800-53, CIS AWS Foundations), compliance scores, a quantified risk register with treatment and exceptions, hashed evidence, and audit/technical reports.
+- **Governance, risk and compliance (GRC):** findings mapped to framework controls (ISO 27001, NIST 800-53, CIS AWS Foundations), compliance scores, a quantified risk register with treatment, hashed evidence, and audit/technical reports.
 
 One pipeline: **Collect -> Assess -> Normalize -> Map -> Score -> Register -> Report**.
 
@@ -21,7 +21,7 @@ One pipeline: **Collect -> Assess -> Normalize -> Map -> Score -> Register -> Re
 | Custom checks | Python modules using boto3 |
 | Dashboard | Server-rendered Jinja2 + Chart.js + Tailwind (CDN). No SPA. |
 | Reports | Jinja2 HTML; optional PDF via WeasyPrint (falls back to HTML if not installed) |
-| Scheduling | APScheduler (in-app exception expiry); cron/Task Scheduler can run `python -m app.cli scan` |
+| Scheduling | cron/Task Scheduler can run `python -m app.cli scan` |
 | Auth | Simple login (session cookie) with roles: `admin`, `auditor`, `viewer`; `init` creates one admin from env vars |
 
 ---
@@ -47,8 +47,7 @@ cloudaudit360/
       mapping.py            # load controls.yaml + mapping.yaml
       compliance.py         # control status + framework scores
       risk.py               # likelihood/impact/score/bands
-      register.py           # risk register + treatment + exceptions
-      review.py             # periodic review tasks
+      register.py           # risk register + treatment
     reporting/
       builder.py            # builds report context, renders PDF/HTML
       templates/            # report_audit.html, report_technical.html
@@ -77,12 +76,10 @@ cloudaudit360/
 - `findings(id, scan_id, check_id, source[custom|<external scanner name>], asset_id, title, description, severity[low|medium|high|critical], status[PASS|FAIL|ERROR], evidence_json, remediation, created_at)`
 - `controls(id, framework, control_ref, title, description)`: loaded from YAML
 - `check_control_map(check_id, control_id)`
-- `control_results(id, scan_id, control_id, status[PASS|FAIL|NOT_ASSESSED|EXCEPTION], failing_finding_count)`
+- `control_results(id, scan_id, control_id, status[PASS|FAIL|NOT_ASSESSED], failing_finding_count)`
 - `risks(id, finding_key, asset_id, title, likelihood, impact, inherent_score, rating, owner, treatment[mitigate|accept|transfer|avoid|none], treatment_note, residual_score, residual_rating, status[open|in_progress|mitigated|accepted|closed], first_seen_scan, last_seen_scan, due_date)`
   - `finding_key` = `check_id + asset_arn`, so the same issue across scans maps to one risk
-- `exceptions(id, risk_id, control_id, justification, approved_by, expires_at, status[active|expired|revoked])`
 - `evidence(id, scan_id, finding_id NULL, kind[snapshot|scanner_output|screenshot|note], path_or_json, sha256, created_at)`
-- `reviews(id, type[control_review|access_review|policy_review], target, reviewer, due_date, completed_at, outcome, notes)`
 - `policies(id, name, statement, linked_control_ids, last_reviewed_at)`
 - `audit_log(id, user, action, entity, entity_id, ts)`
 
@@ -183,12 +180,11 @@ Unmapped scanner checks are stored but marked "unmapped" (shown in a gap list).
 
 ### 6.2 Compliance scoring (`compliance.py`)
 Per scan, per control:
-- `FAIL` if any mapped check has a FAIL finding (not covered by an active exception)
-- `EXCEPTION` if all failing findings have an active approved exception
+- `FAIL` if any mapped check has a FAIL finding
 - `PASS` if mapped checks exist and all pass
 - `NOT_ASSESSED` if no mapped check ran
 
-Framework score = `PASS / (PASS + FAIL + EXCEPTION) * 100`. Controls with NOT_ASSESSED are excluded and reported as a coverage % (`assessed / total`).
+Framework score = `PASS / (PASS + FAIL) * 100`. Controls with NOT_ASSESSED are excluded and reported as a coverage % (`assessed / total`).
 
 ### 6.3 Risk methodology (`risk.py`, config in `risk_config.yaml`)
 Explainable 5x5 model applied to every FAIL finding:
@@ -200,18 +196,16 @@ Explainable 5x5 model applied to every FAIL finding:
 
 ### 6.4 Risk register and treatment (`register.py`)
 - One `risk` row per `finding_key`. A new scan creates new risks, updates `last_seen_scan` for existing ones, and sets `status=mitigated` when the finding passes on re-scan.
-- Treatment options: **mitigate / accept / transfer / avoid**. Requires owner and note; accept requires an approved exception with expiry.
+- Treatment options: **mitigate / accept / transfer / avoid**. Requires owner and note.
 - **Residual score rules:**
   - mitigate + verified by re-scan -> residual = 1x1
   - mitigate in progress -> residual = inherent
   - accept -> residual = inherent
   - transfer -> impact halved (rounded up)
   - avoid -> closed, residual = 0
-- **Exceptions:** create, approve (admin only), auto-expire (checked on each scan and by the scheduler). Expired exceptions revert the control to FAIL.
 
-### 6.5 Governance and review (`review.py`)
+### 6.5 Policies (`compliance.py`)
 - `policies.yaml`: ~8 policy statements (e.g. MFA required, encryption at rest, logging enabled), each linked to controls. The policy page shows compliance status per policy, derived from its linked controls.
-- **Periodic reviews:** generate review tasks (control review, access review) with due dates. The access review lists IAM users, keys, and privileged policies from the latest snapshot for the reviewer to mark keep/revoke. Overdue items are highlighted.
 
 ---
 
@@ -227,9 +221,6 @@ GET  /api/controls?framework=&scan=
 GET  /api/compliance/{scan_id}   # framework scores + coverage
 GET  /api/risks                  # filter by rating, status, owner
 PATCH /api/risks/{id}            # owner, treatment, note, status
-POST /api/exceptions             # request
-POST /api/exceptions/{id}/approve
-GET  /api/reviews  POST /api/reviews/{id}/complete
 GET  /api/evidence?scan=         # list + hash verification
 POST /api/reports                # {scan_id, type: audit|technical, format: pdf|html}
 GET  /api/reports/{id}/download
@@ -245,15 +236,14 @@ CLI: `python -m app.cli init`, `scan [--profile P] [--region R ...] [--label L]`
 3. **Findings:** filterable table; detail view with evidence JSON and remediation guidance.
 4. **Controls:** per framework, status per control, drill-down to findings and gap analysis (failing + not assessed).
 5. **Risk register:** table with rating, owner, treatment, residual; edit form; risk score breakdown.
-6. **Exceptions and reviews:** exception requests/approvals, review tasks, access review.
-7. **Scans:** history, trigger scan, compare any two scans.
-8. **Reports:** generate and download.
+6. **Scans:** history, trigger scan, compare any two scans.
+7. **Reports:** generate and download.
 
 ---
 
 ## 9. Reports
 
-- **Audit report** (primary): cover, scope (assets, regions, frameworks), methodology (steps from section 6.3 and 6.2), executive summary, compliance scores per framework, control status table, findings with risk ratings, risk register extract with treatment and residual risk, exceptions, evidence index (with hashes), recommendations, scan-over-scan improvement.
+- **Audit report** (primary): cover, scope (assets, regions, frameworks), methodology (steps from section 6.3 and 6.2), executive summary, compliance scores per framework, control status table, findings with risk ratings, risk register extract with treatment and residual risk, evidence index (with hashes), recommendations, scan-over-scan improvement.
 - **Technical report:** findings by service, severity, evidence, remediation steps.
 
 ---

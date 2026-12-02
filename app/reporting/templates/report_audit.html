@@ -33,7 +33,7 @@
   </ul>
 
   <h2>2. Methodology</h2>
-  <p><strong>Compliance scoring:</strong> Per control, FAIL if any mapped check fails (unless covered by an approved active exception); PASS if all mapped checks pass; NOT_ASSESSED if no mapped check ran. Framework score = PASS / (PASS + FAIL + EXCEPTION) × 100. Coverage excludes NOT_ASSESSED from the score denominator.</p>
+  <p><strong>Compliance scoring:</strong> Per control, FAIL if any mapped check fails; PASS if all mapped checks pass; NOT_ASSESSED if no mapped check ran. Framework score = PASS / (PASS + FAIL) × 100. Coverage excludes NOT_ASSESSED from the score denominator.</p>
   <p><strong>Risk scoring (5×5):</strong> Likelihood from asset exposure (public=5, internal=3, private=2) with +1 for high/critical severity (capped at 5). Impact = round((severity_value + criticality_value) / 2). Inherent score = Likelihood × Impact. Bands: 1–4 Low, 5–9 Medium, 10–16 High, 17–25 Critical.</p>
 
   <h2>3. Executive Summary</h2>
@@ -41,7 +41,7 @@
   {% if comparison %}Compared to prior scan #{{ comparison.scan_a }}: {{ comparison.fixed|length }} fixed, {{ comparison.new|length }} new findings.{% endif %}
   </p>
   <table>
-    <tr><th>Framework</th><th>Score</th><th>Coverage</th><th>PASS</th><th>FAIL</th><th>EXCEPTION</th></tr>
+    <tr><th>Framework</th><th>Score</th><th>Coverage</th><th>PASS</th><th>FAIL</th></tr>
     {% for s in scores %}
     <tr>
       <td>{{ s.framework }}</td>
@@ -49,7 +49,6 @@
       <td>{{ '%.1f'|format(s.coverage) }}%</td>
       <td>{{ s.pass_count }}</td>
       <td>{{ s.fail_count }}</td>
-      <td>{{ s.exception_count }}</td>
     </tr>
     {% endfor %}
   </table>
@@ -98,20 +97,7 @@
     {% endfor %}
   </table>
 
-  <h2>7. Exceptions</h2>
-  <table>
-    <tr><th>ID</th><th>Risk</th><th>Status</th><th>Approved by</th><th>Expires</th><th>Justification</th></tr>
-    {% for e in exceptions %}
-    <tr>
-      <td>{{ e.id }}</td><td>{{ e.risk_id }}</td><td>{{ e.status }}</td>
-      <td>{{ e.approved_by or 'pending' }}</td><td>{{ e.expires_at }}</td><td>{{ e.justification }}</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="6">No exceptions recorded.</td></tr>
-    {% endfor %}
-  </table>
-
-  <h2>8. Evidence Index</h2>
+  <h2>7. Evidence Index</h2>
   <table>
     <tr><th>ID</th><th>Kind</th><th>Path</th><th>SHA-256</th></tr>
     {% for e in evidence %}
@@ -124,7 +110,7 @@
     {% endfor %}
   </table>
 
-  <h2>9. Recommendations</h2>
+  <h2>8. Recommendations</h2>
   <ol>
     <li>Prioritize Critical/High residual risks with owners and due dates.</li>
     <li>Remediate FAIL controls mapped to CIS/ISO/NIST before the next assurance cycle.</li>
@@ -133,7 +119,7 @@
   </ol>
 
   {% if comparison %}
-  <h2>10. Scan-over-Scan Improvement</h2>
+  <h2>9. Scan-over-Scan Improvement</h2>
   <p>Fixed: {{ comparison.fixed|length }} · New: {{ comparison.new|length }} · Unchanged: {{ comparison.unchanged|length }}</p>
   <table>
     <tr><th>Framework</th><th>Prior</th><th>Current</th><th>Delta</th></tr>

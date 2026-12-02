@@ -1,13 +1,11 @@
-"""Risk register updates, treatment, and exceptions."""
+"""Risk register updates and treatment."""
 
 from __future__ import annotations
-
-from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from app.grc.risk import residual_for_treatment, score_finding
-from app.models import Asset, ExceptionRecord, Finding, Risk
+from app.models import Asset, Finding, Risk
 
 
 def finding_key(check_id: str, asset_arn: str | None) -> str:
@@ -121,20 +119,6 @@ def apply_treatment(
     status: str | None = None,
 ) -> Risk:
     treatment = treatment.lower()
-    if treatment == "accept":
-        # Require an approved active exception
-        now = datetime.utcnow()
-        exc = (
-            db.query(ExceptionRecord)
-            .filter(
-                ExceptionRecord.risk_id == risk.id,
-                ExceptionRecord.status == "active",
-                ExceptionRecord.approved_by.isnot(None),
-            )
-            .first()
-        )
-        if not exc or (exc.expires_at and exc.expires_at < now):
-            raise ValueError("Accept treatment requires an approved active exception with expiry")
 
     risk.treatment = treatment
     if owner is not None:
@@ -160,56 +144,3 @@ def apply_treatment(
     risk.residual_rating = residual_rating
     db.flush()
     return risk
-
-
-def create_exception(
-    db: Session,
-    *,
-    risk_id: int,
-    justification: str,
-    control_id: int | None = None,
-    expires_at: datetime | None = None,
-) -> ExceptionRecord:
-    exc = ExceptionRecord(
-        risk_id=risk_id,
-        control_id=control_id,
-        justification=justification,
-        expires_at=expires_at,
-        status="active",
-        approved_by=None,
-    )
-    db.add(exc)
-    db.flush()
-    return exc
-
-
-def approve_exception(db: Session, exception_id: int, approved_by: str) -> ExceptionRecord:
-    exc = db.query(ExceptionRecord).filter(ExceptionRecord.id == exception_id).first()
-    if not exc:
-        raise ValueError("Exception not found")
-    exc.approved_by = approved_by
-    exc.status = "active"
-    db.flush()
-    return exc
-
-
-def expire_exceptions(db: Session) -> int:
-    now = datetime.utcnow()
-    rows = (
-        db.query(ExceptionRecord)
-        .filter(ExceptionRecord.status == "active", ExceptionRecord.expires_at.isnot(None))
-        .all()
-    )
-    count = 0
-    for exc in rows:
-        if exc.expires_at and exc.expires_at < now:
-            exc.status = "expired"
-            count += 1
-            # Revert related risk accept status
-            risk = db.query(Risk).filter(Risk.id == exc.risk_id).first()
-            if risk and risk.status == "accepted" and risk.treatment == "accept":
-                risk.status = "open"
-                risk.treatment = "none"
-                risk.residual_score = float(risk.inherent_score)
-                risk.residual_rating = risk.rating
-    return count

@@ -9,9 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.grc.compliance import framework_scores
+from app.grc.compliance import framework_scores, policy_compliance
 from app.grc.mapping import unmapped_check_ids
-from app.grc.review import policy_compliance
 from app.models import CheckControlMap, Control, ControlResult, Finding, Scan
 
 router = APIRouter(tags=["controls"])

@@ -3,29 +3,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.models import CheckControlMap, Control, ControlResult, ExceptionRecord, Finding, Risk
+from app.models import CheckControlMap, Control, ControlResult, Finding, Policy
 from app.schemas import ComplianceScore
-
-
-def _active_exception_risk_ids(db: Session, scan_id: int) -> set[int]:
-    """Risks covered by an active, non-expired approved exception."""
-    now = datetime.utcnow()
-    rows = (
-        db.query(ExceptionRecord)
-        .filter(ExceptionRecord.status == "active")
-        .all()
-    )
-    covered: set[int] = set()
-    for exc in rows:
-        if exc.expires_at and exc.expires_at < now:
-            continue
-        if exc.approved_by:  # approved
-            covered.add(exc.risk_id)
-    return covered
 
 
 def evaluate_controls(db: Session, scan_id: int) -> list[ControlResult]:
@@ -46,10 +28,6 @@ def evaluate_controls(db: Session, scan_id: int) -> list[ControlResult]:
     control_checks: dict[int, set[str]] = defaultdict(set)
     for m in maps:
         control_checks[m.control_id].add(m.check_id)
-
-    # finding_key -> risk for exception mapping
-    risks = {r.finding_key: r for r in db.query(Risk).all()}
-    excepted_risk_ids = _active_exception_risk_ids(db, scan_id)
 
     # Clear previous results for this scan
     db.query(ControlResult).filter(ControlResult.scan_id == scan_id).delete()
@@ -74,17 +52,7 @@ def evaluate_controls(db: Session, scan_id: int) -> list[ControlResult]:
                     has_error = any(f.status == "ERROR" for f in relevant)
                     status = "NOT_ASSESSED" if has_error else "PASS"
                 else:
-                    # EXCEPTION if all failing findings have an active exception
-                    all_excepted = True
-                    for f in failing:
-                        asset = f.asset
-                        arn = asset.arn if asset else ""
-                        finding_key = f"{f.check_id}+{arn}"
-                        risk = risks.get(finding_key)
-                        if not risk or risk.id not in excepted_risk_ids:
-                            all_excepted = False
-                            break
-                    status = "EXCEPTION" if all_excepted else "FAIL"
+                    status = "FAIL"
 
         row = ControlResult(
             scan_id=scan_id,
@@ -114,9 +82,8 @@ def framework_scores(db: Session, scan_id: int) -> list[ComplianceScore]:
     for framework, results in sorted(by_fw.items()):
         pass_c = sum(1 for r in results if r.status == "PASS")
         fail_c = sum(1 for r in results if r.status == "FAIL")
-        exc_c = sum(1 for r in results if r.status == "EXCEPTION")
         na_c = sum(1 for r in results if r.status == "NOT_ASSESSED")
-        denom = pass_c + fail_c + exc_c
+        denom = pass_c + fail_c
         score = (pass_c / denom * 100.0) if denom else 0.0
         total = len(results)
         coverage = ((total - na_c) / total * 100.0) if total else 0.0
@@ -125,10 +92,40 @@ def framework_scores(db: Session, scan_id: int) -> list[ComplianceScore]:
                 framework=framework,
                 pass_count=pass_c,
                 fail_count=fail_c,
-                exception_count=exc_c,
                 not_assessed=na_c,
                 score=round(score, 1),
                 coverage=round(coverage, 1),
             )
         )
     return scores
+
+
+def policy_compliance(db: Session, scan_id: int) -> list[dict]:
+    """Derive policy compliance from linked control results for a scan."""
+    results = {
+        r.control_id: r
+        for r in db.query(ControlResult).filter(ControlResult.scan_id == scan_id).all()
+    }
+    out = []
+    for policy in db.query(Policy).all():
+        linked = policy.linked_control_ids or []
+        statuses = [results[cid].status for cid in linked if cid in results]
+        if not statuses:
+            overall = "NOT_ASSESSED"
+        elif any(s == "FAIL" for s in statuses):
+            overall = "FAIL"
+        elif all(s == "PASS" for s in statuses):
+            overall = "PASS"
+        else:
+            overall = "NOT_ASSESSED"
+        out.append(
+            {
+                "id": policy.id,
+                "name": policy.name,
+                "statement": policy.statement,
+                "linked_control_ids": linked,
+                "status": overall,
+                "control_statuses": statuses,
+            }
+        )
+    return out

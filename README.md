@@ -2,7 +2,7 @@
 
 **CloudAudit360: read-only AWS security and compliance auditing. Collect, assess, map to frameworks, score risk, and report.**
 
-CloudAudit360 connects to an AWS account with read-only credentials and collects the configuration of IAM, S3, EC2/VPC, CloudTrail, GuardDuty, KMS and RDS. It runs about 20 security checks on that data and maps every result to ISO 27001, NIST 800-53 and CIS AWS Foundations controls. It then scores compliance per framework and keeps a risk register (likelihood × impact, treatment, exceptions) with SHA-256-hashed evidence. Results go into HTML/PDF audit and technical reports, and a web dashboard shows them.
+CloudAudit360 connects to an AWS account with read-only credentials and collects the configuration of IAM, S3, EC2/VPC, CloudTrail, GuardDuty, KMS and RDS. It runs about 20 security checks on that data and maps every result to ISO 27001, NIST 800-53 and CIS AWS Foundations controls. It then scores compliance per framework and keeps a risk register (likelihood × impact, treatment) with SHA-256-hashed evidence. Results go into HTML/PDF audit and technical reports, and a web dashboard shows them.
 
 ## Prerequisites
 
@@ -79,7 +79,7 @@ Control catalogue and mappings live in `data/frameworks/`, and risk scoring sett
 
 ## Dashboard
 
-`python -m app.cli serve` starts the dashboard. Sign in as `admin` / `admin` the first time (or `ADMIN_USERNAME` / `ADMIN_PASSWORD` if you set them in `.env`); the default password must be changed before you continue. Any user can change their password later from the header. Pages: Overview, Trends, Findings, Compliance, Risk register, Scans (history and compare), Reviews, Reports.
+`python -m app.cli serve` starts the dashboard. Sign in as `admin` / `admin` the first time (or `ADMIN_USERNAME` / `ADMIN_PASSWORD` if you set them in `.env`); the default password must be changed before you continue. Any user can change their password later from the header. Pages: Overview, Trends, Findings, Compliance, Risk register, Scans (history and compare), Reports.
 
 ## Safety notes
 

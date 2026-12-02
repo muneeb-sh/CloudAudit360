@@ -18,7 +18,6 @@ from app.models import (
     Control,
     ControlResult,
     Evidence,
-    ExceptionRecord,
     Finding,
     Report,
     Risk,
@@ -50,7 +49,6 @@ def _build_context(db: Session, scan_id: int, report_type: str) -> dict:
         .all()
     )
     risks = db.query(Risk).order_by(Risk.inherent_score.desc()).all()
-    exceptions = db.query(ExceptionRecord).all()
     evidence = db.query(Evidence).filter(Evidence.scan_id == scan_id).all()
     assets = db.query(Asset).all()
     regions = sorted({a.region for a in assets})
@@ -71,7 +69,6 @@ def _build_context(db: Session, scan_id: int, report_type: str) -> dict:
         "scores": scores,
         "control_rows": control_rows,
         "risks": risks,
-        "exceptions": exceptions,
         "evidence": evidence,
         "assets": assets,
         "regions": regions,

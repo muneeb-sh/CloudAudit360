@@ -66,42 +66,5 @@
     </section>
   </div>
 
-  <section class="panel">
-    <div class="panel-head"><h2>Exceptions</h2></div>
-    <div class="panel-body stack" style="gap:var(--space-md)">
-      <ul class="trail">
-        {% for e in exceptions %}
-        <li class="row between" style="align-items:flex-start">
-          <div>
-            <div class="ink">{{ e.justification }}</div>
-            <div class="meta xs" style="margin-top:var(--space-2xs)">
-              <span>status {{ e.status }}</span>
-              <span>approved by {% if e.approved_by %}<span class="who">{{ e.approved_by }}</span>{% else %}pending{% endif %}</span>
-              <span>expires <span class="when">{{ e.expires_at or 'n/a' }}</span></span>
-            </div>
-          </div>
-          {% if user.role == 'admin' and not e.approved_by and e.status == 'active' %}
-          <form method="post" action="/exceptions/{{ e.id }}/approve">
-            <button type="submit" class="btn btn-sm">Approve</button>
-          </form>
-          {% endif %}
-        </li>
-        {% else %}
-        <li class="muted">No exceptions.</li>
-        {% endfor %}
-      </ul>
-      <form method="post" action="/risks/{{ risk.id }}/exceptions" class="cols cols-3" style="gap:var(--space-md);align-items:end;padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)">
-        <div class="field span-2">
-          <label for="x-just">Justification</label>
-          <input id="x-just" name="justification" placeholder="Justification" required />
-        </div>
-        <div class="field">
-          <label for="x-exp">Expires</label>
-          <input id="x-exp" type="datetime-local" name="expires_at" />
-        </div>
-        <div><button type="submit" class="btn">Request exception</button></div>
-      </form>
-    </div>
-  </section>
 </div>
 {% endblock %}

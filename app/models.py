@@ -169,22 +169,6 @@ class Risk(Base):
     severity: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     asset: Mapped[Asset | None] = relationship(back_populates="risks")
-    exceptions: Mapped[list[ExceptionRecord]] = relationship(back_populates="risk")
-
-
-class ExceptionRecord(Base):
-    __tablename__ = "exceptions"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    risk_id: Mapped[int] = mapped_column(ForeignKey("risks.id"), nullable=False)
-    control_id: Mapped[int | None] = mapped_column(ForeignKey("controls.id"), nullable=True)
-    justification: Mapped[str] = mapped_column(Text, nullable=False)
-    approved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    status: Mapped[str] = mapped_column(String(32), default="active")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-
-    risk: Mapped[Risk] = relationship(back_populates="exceptions")
 
 
 class Evidence(Base):
@@ -199,19 +183,6 @@ class Evidence(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     scan: Mapped[Scan] = relationship(back_populates="evidence_items")
-
-
-class Review(Base):
-    __tablename__ = "reviews"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    type: Mapped[str] = mapped_column(String(64), nullable=False)
-    target: Mapped[str] = mapped_column(String(255), nullable=False)
-    reviewer: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    outcome: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class Policy(Base):

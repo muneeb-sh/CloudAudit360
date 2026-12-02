@@ -10,20 +10,15 @@ from sqlalchemy.orm import Session
 from app.auth import require_min_role, require_user, write_audit
 from app.db import get_db
 from app.grc.compliance import framework_scores
-from app.grc.register import apply_treatment, approve_exception, create_exception
-from app.grc.review import complete_review, generate_review_tasks
-from app.models import Evidence, ExceptionRecord, Finding, Report, Review, Risk, Scan, User
+from app.grc.register import apply_treatment
+from app.models import Evidence, Finding, Report, Risk, Scan, User
 from app.pipeline import run_scan
 from app.reporting.builder import generate_report
 from app.schemas import (
     ComplianceScore,
-    ExceptionCreate,
-    ExceptionOut,
     FindingOut,
     ReportCreate,
     ReportOut,
-    ReviewComplete,
-    ReviewOut,
     RiskOut,
     RiskUpdate,
     ScanCompare,
@@ -180,70 +175,6 @@ def api_patch_risk(
     db.commit()
     db.refresh(risk)
     return risk
-
-
-@router.post("/exceptions", response_model=ExceptionOut)
-def api_create_exception(
-    body: ExceptionCreate,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_min_role("auditor")),
-):
-    exc = create_exception(
-        db,
-        risk_id=body.risk_id,
-        control_id=body.control_id,
-        justification=body.justification,
-        expires_at=body.expires_at,
-    )
-    write_audit(db, user.username, "api_create_exception", "exception", exc.id)
-    db.commit()
-    db.refresh(exc)
-    return exc
-
-
-@router.post("/exceptions/{exception_id}/approve", response_model=ExceptionOut)
-def api_approve_exception(
-    exception_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_min_role("admin")),
-):
-    try:
-        exc = approve_exception(db, exception_id, approved_by=user.username)
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    write_audit(db, user.username, "api_approve_exception", "exception", exception_id)
-    db.commit()
-    db.refresh(exc)
-    return exc
-
-
-@router.get("/reviews", response_model=list[ReviewOut])
-def api_reviews(db: Session = Depends(get_db), user: User = Depends(require_user)):
-    generate_review_tasks(db)
-    db.commit()
-    return db.query(Review).order_by(Review.id.desc()).all()
-
-
-@router.post("/reviews/{review_id}/complete", response_model=ReviewOut)
-def api_complete_review(
-    review_id: int,
-    body: ReviewComplete,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_min_role("auditor")),
-):
-    try:
-        review = complete_review(
-            db,
-            review_id,
-            outcome=body.outcome,
-            notes=body.notes,
-            reviewer=user.username,
-        )
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    db.commit()
-    db.refresh(review)
-    return review
 
 
 @router.get("/evidence")

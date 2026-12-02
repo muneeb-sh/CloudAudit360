@@ -1,4 +1,4 @@
-"""End-to-end pipeline: Collect -> Assess -> Map -> Score -> Register -> Reviews."""
+"""End-to-end pipeline: Collect -> Assess -> Register -> Map -> Score."""
 
 from __future__ import annotations
 
@@ -12,8 +12,7 @@ from app.assessment.engine import run_assessment
 from app.collector.aws_collector import Progress, collect, resolve_regions
 from app.config import get_settings
 from app.grc.compliance import evaluate_controls
-from app.grc.register import expire_exceptions, update_risk_register
-from app.grc.review import generate_review_tasks
+from app.grc.register import update_risk_register
 from app.models import Scan
 
 logger = logging.getLogger(__name__)
@@ -44,7 +43,6 @@ def run_scan(
     regions = regions or resolve_regions(session)
     account_id = identity["Account"]
 
-    expire_exceptions(db)
     scan = Scan(
         status="running",
         label=label or f"AWS {account_id}",
@@ -65,14 +63,10 @@ def run_scan(
         run_assessment(db, scan, snapshots, collect_errors=errors)
         db.commit()
 
-        # Risks first so compliance can honor exceptions tied to risks
         update_risk_register(db, scan.id)
         db.commit()
 
         evaluate_controls(db, scan.id)
-        db.commit()
-
-        generate_review_tasks(db)
         db.commit()
 
         scan.status = "completed"

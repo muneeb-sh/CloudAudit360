@@ -1,1 +1,1 @@
-"""GRC: mapping, compliance, risk, register, reviews."""
+"""GRC: mapping, compliance, risk, register."""

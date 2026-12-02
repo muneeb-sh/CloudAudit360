@@ -3,7 +3,6 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,20 +16,6 @@ from app.seed import ensure_admin, seed_reference
 TEMPLATES_DIR = Path(__file__).parent / "web" / "templates"
 STATIC_DIR = Path(__file__).parent / "web" / "static"
 
-scheduler = BackgroundScheduler()
-
-
-def _expire_exceptions_job() -> None:
-    from app.grc.register import expire_exceptions
-
-    db = SessionLocal()
-    try:
-        expire_exceptions(db)
-        db.commit()
-    finally:
-        db.close()
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -43,12 +28,7 @@ async def lifespan(app: FastAPI):
         ensure_admin(db)
     finally:
         db.close()
-    if not scheduler.running:
-        scheduler.add_job(_expire_exceptions_job, "interval", hours=6, id="expire_exceptions")
-        scheduler.start()
     yield
-    if scheduler.running:
-        scheduler.shutdown(wait=False)
 
 
 app = FastAPI(
@@ -105,7 +85,6 @@ def _register_routers() -> None:
         routes_findings,
         routes_overview,
         routes_reports,
-        routes_reviews,
         routes_risks,
         routes_scans,
     )
@@ -117,7 +96,6 @@ def _register_routers() -> None:
     app.include_router(routes_risks.router)
     app.include_router(routes_cloud.router)
     app.include_router(routes_scans.router)
-    app.include_router(routes_reviews.router)
     app.include_router(routes_reports.router)
     app.include_router(routes_admin.router)
     app.include_router(routes_api.router, prefix="/api")

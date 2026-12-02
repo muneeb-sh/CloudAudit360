@@ -1,17 +1,17 @@
-"""Seed a local moto_server with a realistic mix of secure and insecure AWS resources.
+"""Seed a local moto_server with a vulnerable AWS account (step 1 of the before/after demo).
 
 Writes ONLY to the fake AWS at --endpoint (default http://127.0.0.1:5000). It refuses
 any endpoint that is not localhost, so it can never touch a real AWS account.
 
-Usage (PowerShell, from the CloudAudit360 folder):
+Demo flow (PowerShell, from the CloudAudit360 folder):
     # terminal 1, leave running. Skipping moto's ~1000 built-in AMIs/snapshots keeps results readable;
     # loading managed policies gives the real AWS AdministratorAccess policy.
     $env:MOTO_EC2_LOAD_DEFAULT_AMIS = "false"; $env:MOTO_IAM_LOAD_MANAGED_POLICIES = "true"
     .venv\\Scripts\\moto_server.exe
 
     # terminal 2
-    .venv\\Scripts\\python ..\\..\\seed_moto.py --reset
-    # then set the env vars this script prints and run the scan
+    .venv\\Scripts\\python vulnerable_seed_moto.py --reset   # set the env vars it prints, scan
+    .venv\\Scripts\\python clean_seed_moto.py                # fixes the same resources in place, scan again
 
 Designed to light up every CloudAudit360 feature: each check gets at least one FAIL and,
 where moto allows it, one PASS; the Attack Surface page gets open ports, public data
@@ -66,7 +66,6 @@ except ClientError:
     pass  # NoSuchEntity: fresh server, carry on
 except OSError as exc:
     sys.exit(f"Cannot reach moto_server at {ENDPOINT} ({exc}). Start .venv\\Scripts\\moto_server.exe first.")
-
 print(f"Seeding fake AWS account {ACCOUNT} at {ENDPOINT}")
 
 # ---------------------------------------------------------------- IAM (Account-wide)
@@ -190,11 +189,11 @@ step("customer-exports: encrypted but public access block only half on, no versi
 print("Logging & detection")
 ct = client("cloudtrail")
 ct.create_trail(Name="org-trail", S3BucketName="audit-logs-central", IsMultiRegionTrail=True,
-                EnableLogFileValidation=True, IncludeGlobalServiceEvents=True)
-ct.start_logging(Name="org-trail")
+                EnableLogFileValidation=True, IncludeGlobalServiceEvents=True)  # never started -> not logging
 ct.create_trail(Name="legacy-trail", S3BucketName="audit-logs-central", IsMultiRegionTrail=False,
-                EnableLogFileValidation=False)  # never started, no validation
-step("org-trail: multi-region + validation; legacy-trail: single-region, no validation, stopped")
+                EnableLogFileValidation=False)
+ct.start_logging(Name="legacy-trail")
+step("org-trail: multi-region but logging STOPPED; legacy-trail: logging, single-region, no validation")
 client("guardduty", HOME).create_detector(Enable=True)
 step(f"GuardDuty on in {HOME}, OFF in {SECOND}")
 
@@ -290,7 +289,9 @@ vpc_eu = default_vpc(ec2_eu)
 eu_sg = sg(ec2_eu, vpc_eu, "eu-app", "internal only", [
     {"IpProtocol": "tcp", "FromPort": 8080, "ToPort": 8080, "IpRanges": [{"CidrIp": "10.0.0.0/8"}]}])
 launch(ec2_eu, "eu-app-01", "required", [eu_sg])
-step(f"{SECOND}: EBS default encryption ON, IMDSv2 instance, internal-only SG, no GuardDuty")
+jump = sg(ec2_eu, vpc_eu, "eu-jumpbox", "SSH from anywhere", [world(22)])
+launch(ec2_eu, "eu-jumpbox-01", "optional", [jump], {"criticality": "3"})
+step(f"{SECOND}: EBS default encryption ON, no GuardDuty, IMDSv2 app instance, jumpbox with SSH open to world")
 
 # ---------------------------------------------------------------- RDS (Container)
 print("RDS")
@@ -329,7 +330,8 @@ Now scan it (same PowerShell window):
   $env:AWS_SECRET_ACCESS_KEY = "testing"
   $env:AWS_DEFAULT_REGION    = "{HOME}"
   Remove-Item Env:AWS_PROFILE -ErrorAction SilentlyContinue
-  .venv\\Scripts\\python -m app.cli scan --region {HOME} --region {SECOND} --label moto-demo
+  .venv\\Scripts\\python -m app.cli scan --region {HOME} --region {SECOND} --label vulnerable
 
-Then open /attack-surface, /responsibility and a failed finding in the dashboard.
+Then open /attack-surface, /risks and a failed finding in the dashboard.
+Next step: .venv\\Scripts\\python clean_seed_moto.py  (fixes everything in place), then scan again.
 """)
